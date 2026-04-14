@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>研究生每日科研时长统计</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 自定义样式 - 修复移动端兼容问题 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* 确保表单元素在移动端正常显示 */
+        input, select, textarea {
+            font-size: 16px !important; /* 防止iOS缩放 */
+        }
+        /* 加载动画 */
+        .loading {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-6 max-w-6xl">
+        <!-- 标题 -->
+        <header class="text-center mb-8">
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-800">📊 研究生每日科研时长统计</h1>
+            <p class="text-gray-500 mt-2 text-sm">记录你的科研时间，养成好习惯</p>
+        </header>
+
+        <!-- 记录表单 -->
+        <section class="bg-white rounded-xl shadow-md p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-700 mb-4">➕ 添加记录</h2>
+            <form id="recordForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- 日期选择器 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">日期</label>
+                    <input type="date" id="date" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                
+                <!-- 开始时间 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">开始时间</label>
+                    <input type="time" id="startTime" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                
+                <!-- 结束时间 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">结束时间</label>
+                    <input type="time" id="endTime" required
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                
+                <!-- 研究方向 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">研究方向</label>
+                    <select id="direction" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="机器学习">机器学习</option>
+                        <option value="深度学习">深度学习</option>
+                        <option value="计算机视觉">计算机视觉</option>
+                        <option value="自然语言处理">自然语言处理</option>
+                        <option value="强化学习">强化学习</option>
+                        <option value="数据挖掘">数据挖掘</option>
+                        <option value="论文阅读">论文阅读</option>
+                        <option value="实验">实验</option>
+                        <option value="写作">写作</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                
+                <!-- 备注 -->
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">备注（可选）</label>
+                    <input type="text" id="notes" placeholder="今天做了什么？" maxlength="200"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                
+                <!-- 提交按钮 -->
+                <div class="md:col-span-1 lg:col-span-3 flex items-end">
+                    <button type="submit" 
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+                        保存记录
+                    </button>
+                </div>
+            </form>
+            <!-- 错误提示 -->
+            <div id="errorMsg" class="mt-3 text-red-500 text-sm hidden"></div>
+        </section>
+
+        <!-- 统计卡片 -->
+        <section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                <div class="text-2xl font-bold text-blue-600" id="totalHours">0h</div>
+                <div class="text-gray-500 text-sm">总时长</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                <div class="text-2xl font-bold text-green-600" id="avgHours">0h</div>
+                <div class="text-gray-500 text-sm">日均时长</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                <div class="text-2xl font-bold text-purple-600" id="totalDays">0</div>
+                <div class="text-gray-500 text-sm">记录天数</div>
+            </div>
+            <div class="bg-white rounded-xl shadow-md p-4 text-center">
+                <div class="text-2xl font-bold text-orange-600" id="totalRecords">0</div>
+                <div class="text-gray-500 text-sm">记录条数</div>
+            </div>
+        </section>
+
+        <!-- 图表区域 -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- 折线图：近14天趋势 -->
+            <div class="bg-white rounded-xl shadow-md p-4">
+                <h3 class="font-semibold text-gray-700 mb-3">📈 近14天趋势</h3>
+                <canvas id="lineChart"></canvas>
+            </div>
+            <!-- 柱状图：按周累计 -->
+            <div class="bg-white rounded-xl shadow-md p-4">
+                <h3 class="font-semibold text-gray-700 mb-3">📊 按周累计</h3>
+                <canvas id="barChart"></canvas>
+            </div>
+        </section>
+
+        <!-- 统计表格 -->
+        <section class="bg-white rounded-xl shadow-md p-6 mb-6">
+            <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+                <h2 class="text-lg font-semibold text-gray-700">📋 记录明细</h2>
+                <div class="flex gap-2">
+                    <button onclick="switchView('day')" class="view-btn px-3 py-1 rounded bg-blue-100 text-blue-700 text-sm" data-view="day">按日</button>
+                    <button onclick="switchView('week')" class="view-btn px-3 py-1 rounded bg-gray-100 text-gray-600 text-sm" data-view="week">按周</button>
+                    <button onclick="switchView('month')" class="view-btn px-3 py-1 rounded bg-gray-100 text-gray-600 text-sm" data-view="month">按月</button>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="border-b" id="tableHeader">
+                            <th class="text-left py-2 px-2">日期</th>
+                            <th class="text-right py-2 px-2">时长</th>
+                            <th class="text-right py-2 px-2">记录数</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recordsTable">
+                        <tr><td colspan="3" class="text-center py-4 text-gray-500">暂无记录</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 数据管理 -->
+        <section class="bg-white rounded-xl shadow-md p-6">
+            <h2 class="text-lg font-semibold text-gray-700 mb-4">⚙️ 数据管理</h2>
+            <div class="flex flex-wrap gap-3">
+                <button onclick="exportCSV()" 
+                    class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm">
+                    📥 导出 CSV
+                </button>
+                <button onclick="clearAllData()" 
+                    class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm">
+                    🗑️ 清空数据
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- 清空确认弹窗 -->
+    <div id="confirmModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-6 max-w-sm mx-4">
+            <h3 class="text-lg font-semibold text-gray-800 mb-2">确认清空？</h3>
+            <p class="text-gray-600 mb-4">此操作不可恢复，所有记录将被永久删除！</p>
+            <div class="flex gap-3 justify-end">
+                <button onclick="closeModal()" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg">取消</button>
+                <button onclick="confirmClear()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg">确认清空</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /* ========================================================================
+     * LocalStorage 数据结构设计
+     * ========================================================================
+     * {
+     *   "researchRecords": [
+     *     {
+     *       "id": "1700000000000-abc123",      // 唯一ID: 时间戳+随机字符串
+     *       "date": "2026-04-13",              // 日期 YYYY-MM-DD
+     *       "startTime": "09:00",             // 开始时间 HH:mm
+     *       "endTime": "12:00",               // 结束时间 HH:mm
+     *       "direction": "机器学习",          // 研究方向
+     *       "notes": "阅读论文",               // 备注
+     *       "duration": 180,                  // 时长（分钟）
+     *       "createdAt": 1700000000000       // 创建时间戳
+     *     },
+     *     ...
+     *   ]
+     * }
+     * ======================================================================== */
+
+    // 全局变量
+    let records = [];
+    let currentView = 'day';
+    let lineChart = null;
+    let barChart = null;
+
+    // ==================== LocalStorage 封装 ====================
+    
+    /**
+     * 加载记录 - 处理 JSON 解析异常
+     */
+    function loadRecords() {
+        try {
+            const data = localStorage.getItem('researchRecords');
+            return data ? JSON.parse(data) : [];
+        } catch (e) {
+            console.error('数据加载失败:', e);
+            showError('数据加载失败，已重置为空');
+            return [];
+        }
+    }
+
+    /**
+     * 保存记录 - 处理 JSON 序列化异常
+     */
+    function saveRecords() {
+        try {
+            localStorage.setItem('researchRecords', JSON.stringify(records));
+            return true;
+        } catch (e) {
+            console.error('数据保存失败:', e);
+            showError('数据保存失败，存储空间可能已满');
+            return false;
+        }
+    }
+
+    // ==================== 工具函数 ====================
+
+    /**
+     * 生成唯一ID
+     */
+    function generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+    }
+
+    /**
+     * 计算时长（分钟）
+     */
+    function calculateDuration(startTime, endTime) {
+        const [sh, sm] = startTime.split(':').map(Number);
+        const [eh, em] = endTime.split(':').map(Number);
+        const startMinutes = sh * 60 + sm;
+        const endMinutes = eh * 60 + em;
+        return endMinutes - startMinutes;
+    }
+
+    /**
+     * 格式化时长
+     */
+    function formatDuration(minutes) {
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+        if (hours > 0) {
+            return `${hours}h ${mins}m`;
+        }
+        return `${mins}m`;
+    }
+
+    /**
+     * 格式化时长（小时）
+     */
+    function formatHours(minutes) {
+        const hours = (minutes / 60).toFixed(1);
+        return `${hours}h`;
+    }
+
+    /**
+     * 显示错误消息
+     */
+    function showError(msg) {
+        const errorEl = document.getElementById('errorMsg');
+        errorEl.textContent = msg;
+        errorEl.classList.remove('hidden');
+        setTimeout(() => errorEl.classList.add('hidden'), 3000);
+    }
+
+    // ==================== 记录管理 ====================
+
+    /**
+     * 添加记录
+     */
+    function addRecord(record) {
+        records.push(record);
+        // 按日期和创建时间排序
+        records.sort((a, b) => {
+            if (a.date !== b.date) return b.date.localeCompare(a.date);
+            return b.createdAt - a.createdAt;
+        });
+        if (saveRecords()) {
+            updateUI();
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 删除记录
+     */
+    function deleteRecord(id) {
+        records = records.filter(r => r.id !== id);
+        if (saveRecords()) {
+            updateUI();
+        }
+    }
+
+    // ==================== 统计计算 ====================
+
+    /**
+     * 获取唯一日期列表
+     */
+    function getUniqueDates() {
+        const dates = [...new Set(records.map(r => r.date))];
+        return dates.sort().reverse();
+    }
+
+    /**
+     * 按日期分组统计
+     */
+    function getStatsByDate() {
+        const stats = {};
+        records.forEach(r => {
+            if (!stats[r.date]) {
+                stats[r.date] = { duration: 0, count: 0 };
+            }
+            stats[r.date].duration += r.duration;
+            stats[r.date].count += 1;
+        });
+        return stats;
+    }
+
+    /**
+     * 按周分组统计
+     */
+    function getStatsByWeek() {
+        const stats = {};
+        records.forEach(r => {
+            const date = new Date(r.date);
+            const weekStart = new Date(date);
+            weekStart.setDate(date.getDate() - date.getDay());
+            const weekKey = weekStart.toISOString().split('T')[0];
+            if (!stats[weekKey]) {
+                stats[weekKey] = { duration: 0, count: 0 };
+            }
+            stats[weekKey].duration += r.duration;
+            stats[weekKey].count += 1;
+        });
+        return stats;
+    }
+
+    /**
+     * 按月分组统计
+     */
+    function getStatsByMonth() {
+        const stats = {};
+        records.forEach(r => {
+            const monthKey = r.date.substring(0, 7); // YYYY-MM
+            if (!stats[monthKey]) {
+                stats[monthKey] = { duration: 0, count: 0 };
+            }
+            stats[monthKey].duration += r.duration;
+            stats[monthKey].count += 1;
+        });
+        return stats;
+    }
+
+    // ==================== UI 更新 ====================
+
+    /**
+     * 更新整个UI
+     */
+    function updateUI() {
+        updateStatsCards();
+        updateTable();
+        updateCharts();
+    }
+
+    /**
+     * 更新统计卡片
+     */
+    function updateStatsCards() {
+        const totalMinutes = records.reduce((sum, r) => sum + r.duration, 0);
+        const uniqueDates = getUniqueDates();
+        
+        document.getElementById('totalHours').textContent = formatDuration(totalMinutes);
+        document.getElementById('avgHours').textContent = uniqueDates.length > 0 
+            ? formatHours(totalMinutes / uniqueDates.length) 
+            : '0h';
+        document.getElementById('totalDays').textContent = uniqueDates.length;
+        document.getElementById('totalRecords').textContent = records.length;
+    }
+
+    /**
+     * 更新表格
+     */
+    function updateTable() {
+        const tbody = document.getElementById('recordsTable');
+        let data, headers;
+        
+        if (currentView === 'day') {
+            data = getStatsByDate();
+            headers = ['日期', '时长', '记录数'];
+        } else if (currentView === 'week') {
+            data = getStatsByWeek();
+            headers = ['周起始', '时长', '记录数'];
+        } else {
+            data = getStatsByMonth();
+            headers = ['月份', '时长', '记录数'];
+        }
+        
+        // 更新表头
+        document.getElementById('tableHeader').innerHTML = `
+            <th class="text-left py-2 px-2">${headers[0]}</th>
+            <th class="text-right py-2 px-2">${headers[1]}</th>
+            <th class="text-right py-2 px-2">${headers[2]}</th>
+        `;
+        
+        // 渲染数据
+        const keys = Object.keys(data).sort().reverse();
+        if (keys.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-gray-500">暂无记录</td></tr>';
+            return;
+        }
+        
+        tbody.innerHTML = keys.map(key => `
+            <tr class="border-b hover:bg-gray-50">
+                <td class="py-2 px-2">${key}</td>
+                <td class="text-right py-2 px-2">${formatDuration(data[key].duration)}</td>
+                <td class="text-right py-2 px-2">${data[key].count}</td>
+            </tr>
+        `).join('');
+    }
+
+    /**
+     * 切换视图
+     */
+    function switchView(view) {
+        currentView = view;
+        // 更新按钮状态
+        document.querySelectorAll('.view-btn').forEach(btn => {
+            if (btn.dataset.view === view) {
+                btn.className = 'view-btn px-3 py-1 rounded bg-blue-100 text-blue-700 text-sm';
+            } else {
+                btn.className = 'view-btn px-3 py-1 rounded bg-gray-100 text-gray-600 text-sm';
+            }
+        });
+        updateTable();
+    }
+
+    // ==================== 图表 ====================
+
+    /**
+     * 更新图表
+     */
+    function updateCharts() {
+        updateLineChart();
+        updateBarChart();
+    }
+
+    /**
+     * 更新折线图（近14天）
+     */
+    function updateLineChart() {
+        const ctx = document.getElementById('lineChart').getContext('2d');
+        
+        // 计算近14天
+        const dates = [];
+        const durations = [];
+        for (let i = 13; i >= 0; i--) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+            const dateStr = date.toISOString().split('T')[0];
+            dates.push(dateStr.substring(5)); // MM-DD
+            
+            const dayRecords = records.filter(r => r.date === dateStr);
+            const duration = dayRecords.reduce((sum, r) => sum + r.duration, 0);
+            durations.push(duration / 60); // 转换为小时
+        }
+        
+        if (lineChart) lineChart.destroy();
+        
+        lineChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: dates,
+                datasets: [{
+                    label: '科研时长 (h)',
+                    data: durations,
+                    borderColor: 'rgb(59, 130, 246)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    /**
+     * 更新柱状图（按周）
+     */
+    function updateBarChart() {
+        const ctx = document.getElementById('barChart').getContext('2d');
+        
+        // 获取最近8周
+        const weeks = [];
+        for (let i = 7; i >= 0; i--) {
+            const date = new Date();
+            date.setDate(date.getDate() - date.getDay() - i * 7);
+            weeks.push(date.toISOString().split('T')[0]);
+        }
+        
+        const weekLabels = weeks.map(w => {
+            const d = new Date(w);
+            return `${d.getMonth() + 1}/${d.getDate()}`;
+        });
+        
+        const weekData = weeks.map(weekStart => {
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekEnd.getDate() + 6);
+            
+            const weekRecords = records.filter(r => {
+                const rDate = new Date(r.date);
+                return rDate >= new Date(weekStart) && rDate <= weekEnd;
+            });
+            return weekRecords.reduce((sum, r) => sum + r.duration, 0) / 60;
+        });
+        
+        if (barChart) barChart.destroy();
+        
+        barChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: weekLabels,
+                datasets: [{
+                    label: '周时长 (h)',
+                    data: weekData,
+                    backgroundColor: 'rgba(147, 51, 234, 0.7)',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+    }
+
+    // ==================== 数据导出/导入 ====================
+
+    /**
+     * 导出CSV
+     */
+    function exportCSV() {
+        if (records.length === 0) {
+            showError('没有记录可导出');
+            return;
+        }
+        
+        const headers = ['日期', '开始时间', '结束时间', '研究方向', '备注', '时长(分钟)'];
+        const rows = records.map(r => [
+            r.date,
+            r.startTime,
+            r.endTime,
+            r.direction,
+            r.notes || '',
+            r.duration
+        ]);
+        
+        const csv = [headers, ...rows]
+            .map(row => row.map(cell => `"${cell}"`).join(','))
+            .join('\n');
+        
+        const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `科研记录_${new Date().toISOString().split('T')[0]}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    /**
+     * 清空数据 - 显示确认
+     */
+    function clearAllData() {
+        document.getElementById('confirmModal').classList.remove('hidden');
+        document.getElementById('confirmModal').classList.add('flex');
+    }
+
+    /**
+     * 关闭确认弹窗
+     */
+    function closeModal() {
+        document.getElementById('confirmModal').classList.add('hidden');
+        document.getElementById('confirmModal').classList.remove('flex');
+    }
+
+    /**
+     * 确认清空
+     */
+    function confirmClear() {
+        records = [];
+        saveRecords();
+        closeModal();
+        updateUI();
+    }
+
+    // ==================== 表单提交 ====================
+
+    document.getElementById('recordForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const date = document.getElementById('date').value;
+        const startTime = document.getElementById('startTime').value;
+        const endTime = document.getElementById('endTime').value;
+        const direction = document.getElementById('direction').value;
+        const notes = document.getElementById('notes').value;
+        
+        // 防呆检查：结束时间必须晚于开始时间
+        const duration = calculateDuration(startTime, endTime);
+        if (duration <= 0) {
+            showError('错误：结束时间必须晚于开始时间！');
+            return;
+        }
+        
+        const record = {
+            id: generateId(),
+            date,
+            startTime,
+            endTime,
+            direction,
+            notes,
+            duration,
+            createdAt: Date.now()
+        };
+        
+        if (addRecord(record)) {
+            // 重置表单
+            this.reset();
+            // 设置默认日期为今天
+            document.getElementById('date').valueAsDate = new Date();
+        }
+    });
+
+    // ==================== 初始化 ====================
+
+    // 设置默认日期为今天
+    document.getElementById('date').valueAsDate = new Date();
+    
+    // 加载数据
+    records = loadRecords();
+    updateUI();
+    </script>
+</body>
+</html>
